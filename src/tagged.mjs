@@ -18,7 +18,7 @@
 // instead of by a rule someone has to remember.
 
 import { canonicalKey } from './canonical.mjs';
-import { compareValues } from './order.mjs';
+import { ordered } from './order.mjs';
 
 const LEAF_OPS = new Set(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'nin', 'exists', 'regex']);
 
@@ -164,13 +164,23 @@ export function toTagged(spec) {
 // field never matches `> / >= / < / <=` — decoupled from compareValues' total order
 // (where nils sort last) so `{score: {$gt: 5}}` excludes a score-less document rather
 // than treating undefined as a large value.
+// An order operator: the field must be present, and the two values must actually be
+// ordered. Unrelated kinds exclude the document — they never take a position.
+function orderTest(accept) {
+    return (operand) => (value) => {
+        if (value == null) return false;
+        const c = ordered(value, operand);
+        return c !== null && accept(c);
+    };
+}
+
 const TESTS = {
     eq: (operand) => (value) => valuesEqual(value, operand),
     ne: (operand) => (value) => !valuesEqual(value, operand),
-    gt: (operand) => (value) => value != null && compareValues(value, operand) > 0,
-    gte: (operand) => (value) => value != null && compareValues(value, operand) >= 0,
-    lt: (operand) => (value) => value != null && compareValues(value, operand) < 0,
-    lte: (operand) => (value) => value != null && compareValues(value, operand) <= 0,
+    gt: orderTest((c) => c > 0),
+    gte: orderTest((c) => c >= 0),
+    lt: orderTest((c) => c < 0),
+    lte: orderTest((c) => c <= 0),
     in: (operand) => {
         const tokens = new Set(Array.from(iterableOperand('$in', operand), canonicalKey));
         return (value) => tokens.has(canonicalKey(value));

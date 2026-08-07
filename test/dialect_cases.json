@@ -1,0 +1,445 @@
+[
+  {
+    "id": "eq-missing-null",
+    "spec": {
+      "a": null
+    },
+    "doc": {
+      "b": 1
+    },
+    "expected": true
+  },
+  {
+    "id": "eq-present-null",
+    "spec": {
+      "a": null
+    },
+    "doc": {
+      "a": null
+    },
+    "expected": true
+  },
+  {
+    "id": "exists-null-field",
+    "spec": {
+      "a": {
+        "$exists": true
+      }
+    },
+    "doc": {
+      "a": null
+    },
+    "expected": true
+  },
+  {
+    "id": "exists-missing",
+    "spec": {
+      "a": {
+        "$exists": false
+      }
+    },
+    "doc": {
+      "b": 1
+    },
+    "expected": true
+  },
+  {
+    "id": "ne-on-missing",
+    "spec": {
+      "a": {
+        "$ne": 1
+      }
+    },
+    "doc": {
+      "b": 1
+    },
+    "expected": true
+  },
+  {
+    "id": "gt-missing",
+    "spec": {
+      "a": {
+        "$gt": 0
+      }
+    },
+    "doc": {
+      "b": 1
+    },
+    "expected": false
+  },
+  {
+    "id": "gt-null",
+    "spec": {
+      "a": {
+        "$gt": 0
+      }
+    },
+    "doc": {
+      "a": null
+    },
+    "expected": false
+  },
+  {
+    "id": "gt-string-vs-number",
+    "spec": {
+      "a": {
+        "$gt": 0
+      }
+    },
+    "doc": {
+      "a": "x"
+    },
+    "expected": false
+  },
+  {
+    "id": "int-vs-float",
+    "spec": {
+      "a": 1
+    },
+    "doc": {
+      "a": 1.0
+    },
+    "expected": true
+  },
+  {
+    "id": "in-mixed-types",
+    "spec": {
+      "a": {
+        "$in": [
+          1,
+          "1"
+        ]
+      }
+    },
+    "doc": {
+      "a": "1"
+    },
+    "expected": true
+  },
+  {
+    "id": "in-field-is-array",
+    "spec": {
+      "a": {
+        "$in": [
+          2
+        ]
+      }
+    },
+    "doc": {
+      "a": [
+        1,
+        2,
+        3
+      ]
+    },
+    "expected": false
+  },
+  {
+    "id": "nin-on-missing",
+    "spec": {
+      "a": {
+        "$nin": [
+          1
+        ]
+      }
+    },
+    "doc": {
+      "b": 1
+    },
+    "expected": true
+  },
+  {
+    "id": "eq-whole-array",
+    "spec": {
+      "a": [
+        1,
+        2
+      ]
+    },
+    "doc": {
+      "a": [
+        1,
+        2
+      ]
+    },
+    "expected": true
+  },
+  {
+    "id": "eq-array-member",
+    "spec": {
+      "a": 2
+    },
+    "doc": {
+      "a": [
+        1,
+        2
+      ]
+    },
+    "expected": false
+  },
+  {
+    "id": "eq-nested-object",
+    "spec": {
+      "a": {
+        "x": 1
+      }
+    },
+    "doc": {
+      "a": {
+        "x": 1
+      }
+    },
+    "expected": true
+  },
+  {
+    "id": "dotted-into-missing",
+    "spec": {
+      "a.b": 1
+    },
+    "doc": {
+      "a": null
+    },
+    "expected": false
+  },
+  {
+    "id": "dotted-ok",
+    "spec": {
+      "a.b": 1
+    },
+    "doc": {
+      "a": {
+        "b": 1
+      }
+    },
+    "expected": true
+  },
+  {
+    "id": "regex-on-string",
+    "spec": {
+      "a": {
+        "$regex": "^x"
+      }
+    },
+    "doc": {
+      "a": "xyz"
+    },
+    "expected": true
+  },
+  {
+    "id": "regex-on-number",
+    "spec": {
+      "a": {
+        "$regex": "^1"
+      }
+    },
+    "doc": {
+      "a": 1
+    },
+    "expected": true
+  },
+  {
+    "id": "regex-on-missing",
+    "spec": {
+      "a": {
+        "$regex": "^x"
+      }
+    },
+    "doc": {
+      "b": 1
+    },
+    "expected": false
+  },
+  {
+    "id": "not-on-missing",
+    "spec": {
+      "a": {
+        "$not": {
+          "$eq": 1
+        }
+      }
+    },
+    "doc": {
+      "b": 1
+    },
+    "expected": true
+  },
+  {
+    "id": "nor-basic",
+    "spec": {
+      "$nor": [
+        {
+          "a": 1
+        },
+        {
+          "a": 2
+        }
+      ]
+    },
+    "doc": {
+      "a": 3
+    },
+    "expected": true
+  },
+  {
+    "id": "empty-spec",
+    "spec": {},
+    "doc": {
+      "a": 1
+    },
+    "expected": true
+  },
+  {
+    "id": "bool-vs-number",
+    "spec": {
+      "a": 1
+    },
+    "doc": {
+      "a": true
+    },
+    "expected": false
+  },
+  {
+    "id": "gte-equal-strings",
+    "spec": {
+      "a": {
+        "$gte": "b"
+      }
+    },
+    "doc": {
+      "a": "b"
+    },
+    "expected": true
+  },
+  {
+    "id": "gte-bool-vs-number",
+    "spec": {
+      "a": {
+        "$gte": 0
+      }
+    },
+    "doc": {
+      "a": true
+    },
+    "expected": false
+  },
+  {
+    "id": "gt-bool-vs-number",
+    "spec": {
+      "a": {
+        "$gt": 0
+      }
+    },
+    "doc": {
+      "a": true
+    },
+    "expected": false
+  },
+  {
+    "id": "lt-number-vs-string",
+    "spec": {
+      "a": {
+        "$lt": "b"
+      }
+    },
+    "doc": {
+      "a": 5
+    },
+    "expected": false
+  },
+  {
+    "id": "gt-array-vs-number",
+    "spec": {
+      "a": {
+        "$gt": 0
+      }
+    },
+    "doc": {
+      "a": [
+        1
+      ]
+    },
+    "expected": false
+  },
+  {
+    "id": "eq-obj-vs-obj-diff",
+    "spec": {
+      "a": {
+        "x": 1
+      }
+    },
+    "doc": {
+      "a": {
+        "y": 2
+      }
+    },
+    "expected": false
+  },
+  {
+    "id": "eq-obj-vs-obj-same",
+    "spec": {
+      "a": {
+        "x": 1
+      }
+    },
+    "doc": {
+      "a": {
+        "x": 1
+      }
+    },
+    "expected": true
+  },
+  {
+    "id": "in-with-container",
+    "spec": {
+      "a": {
+        "$in": [
+          [
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    "doc": {
+      "a": [
+        1,
+        2
+      ]
+    },
+    "expected": true
+  },
+  {
+    "id": "ne-missing-null",
+    "spec": {
+      "a": {
+        "$ne": null
+      }
+    },
+    "doc": {
+      "b": 1
+    },
+    "expected": false
+  },
+  {
+    "id": "eq-num-int-float",
+    "spec": {
+      "a": 1
+    },
+    "doc": {
+      "a": 1.0
+    },
+    "expected": true
+  },
+  {
+    "id": "exists-true-on-null",
+    "spec": {
+      "a": {
+        "$exists": true
+      }
+    },
+    "doc": {
+      "a": null
+    },
+    "expected": true
+  }
+]
