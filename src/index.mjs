@@ -17,4 +17,5 @@ export { canonicalKey } from './canonical.mjs';
 export { compareValues } from './order.mjs';
 export { distinct, orderBy, groupBy, join, union, intersect, except, toMap } from './verbs.mjs';
 export { match, getField } from './match.mjs';
+export { toTagged, predicate, noKeyField } from './tagged.mjs';
 export { from, Query } from './query.mjs';
