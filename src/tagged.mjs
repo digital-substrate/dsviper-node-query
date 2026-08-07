@@ -24,12 +24,29 @@ const LEAF_OPS = new Set(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'nin', 'ex
 
 // MARK: - value semantics (wrapped-aware, native-faithful)
 
-// Equal by the runtime's total .equals() for a wrapped value (exact, type-aware),
-// else by canonical token so 1, 1n and "1" stay distinct among natives.
+// Equal by the runtime's total .equals() for a wrapped value (exact, type-aware); for
+// two native containers, STRUCTURALLY, which is what Python's `==` does on the twin;
+// otherwise by canonical token so 1, 1n and "1" stay distinct among native scalars.
+//
+// The token cannot serve for containers: it folds every non-scalar to
+// 'obj:' + String(value), which makes {x: 1} and {y: 2} the same token. That is correct
+// for its own job — keying a Map/Set on scalars and wrapped values — and wrong for
+// comparing decoded documents, which is what a filter does.
 function valuesEqual(a, b) {
     if (a != null && typeof a.equals === 'function') return a.equals(b);
     if (b != null && typeof b.equals === 'function') return b.equals(a);
+    if (isNativeContainer(a) && isNativeContainer(b)) return structurallyEqual(a, b);
     return canonicalKey(a) === canonicalKey(b);
+}
+
+const isNativeContainer = (x) => Array.isArray(x) || isPlainObject(x);
+
+function structurallyEqual(a, b) {
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    if (Array.isArray(a))
+        return a.length === b.length && a.every((x, i) => valuesEqual(x, b[i]));
+    const ka = Object.keys(a), kb = Object.keys(b);
+    return ka.length === kb.length && ka.every((k) => k in b && valuesEqual(a[k], b[k]));
 }
 
 // MARK: - field access (getIn for wrapped, nested for native)
