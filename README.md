@@ -140,6 +140,21 @@ sources (`CommitMutableState`, `Database`) are rejected: their store can change 
 - Node.js **>= 22** (iterator helpers, `Map.groupBy`).
 - `@digitalsubstrate/dsviper` **>= 1.2.2** (the `value.hashKey()` bridge).
 
+## Install
+
+**Not on npm yet.** The package is complete and its suite runs on every push, but it is
+published nowhere: a registry entry carries obligations — a version line, deprecations,
+issues — and there is no consumer yet to owe them to. It will be released when one needs an
+install rather than a clone.
+
+Until then, consume it from a checkout, by path — which is what the import specifier in the
+examples below resolves to:
+
+```bash
+git clone https://github.com/digital-substrate/dsviper-node-query.git
+npm install ./dsviper-node-query        # links the directory; edits need no reinstall
+```
+
 ## Status
 
 Experimental (0.x). The surface may change. The `match`/`from` DSL is pure sugar over the
