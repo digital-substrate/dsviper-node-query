@@ -93,6 +93,26 @@ while composite leaves (sub-structures, containers) stay wrapped and ride the to
 `.equals()`/`.compare()` — the match result is the same either way, since a wrapped
 scalar's `.equals()`/`.compare()` deduce the native operand.
 
+**One divergence from Mongo, and it is deliberate: an array field is compared as a whole,
+never element by element.** In Mongo, a field holding an array is tested twice — against the
+array itself AND against each of its elements — so `{tags: 'b'}` matches
+`{tags: ['a', 'b']}`. Here it does not; only `{tags: ['a', 'b']}` does.
+
+That generosity exists because Mongo has no schema and cannot know whether `tags` holds a
+word or a list of words, so it tries both. It costs more than it looks: `{scores: {$gt: 90,
+$lt: 60}}` matches `{scores: [50, 95]}` in Mongo, each condition satisfied by a DIFFERENT
+element — which is why `$elemMatch` had to be invented, and why adopting the rule without it
+would import the trap and leave out the remedy.
+
+So a spec that means to reach inside a collection says so explicitly — with a per-field
+`$where`, or with a function spec (`$where` is not a top-level combinator here; a
+whole-document predicate IS the function form):
+
+```js
+match({ tags: { $where: (tags) => tags.includes('b') } })   // per field
+match((doc) => doc.tags.includes('b'))                      // whole document
+```
+
 The ambition is deliberately minimal: the operators above, the combinators
 `$and`/`$or`/`$nor`/`$not`, and a `$where` escape hatch — no `$options`, `$elemMatch`,
 `$size`, or `$type`. Reach for a `$where` (or a plain predicate) beyond that.
