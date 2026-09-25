@@ -9,11 +9,23 @@
 // fake in unit tests. hashKey is a hash: collisions are possible (negligible at
 // realistic cardinalities), unlike a lossless serialization.
 
+/**
+ * A value-identity token: value.hashKey() for a wrapped Viper value, a type-tagged
+ * string for a native scalar (so 1, 1n and "1" never collide).
+ * @param {unknown} value
+ * @returns {bigint | string}
+ */
 export function canonicalKey(value) {
-    if (value != null && typeof value.hashKey === 'function') return value.hashKey();
+    // Duck-typed: whatever carries a hashKey() is a wrapped value.
+    const hashable = /** @type {{ hashKey?: () => bigint }} */ (value);
+    if (value != null && typeof hashable.hashKey === 'function') return hashable.hashKey();
     return nativeToken(value);
 }
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 function nativeToken(value) {
     if (value === null || value === undefined) return 'nil';
     switch (typeof value) {

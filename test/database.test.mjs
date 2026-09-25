@@ -28,6 +28,14 @@ function buildSchema() {
     return { definitions, item };
 }
 
+/** @import * as V from '@digitalsubstrate/dsviper' */
+
+/**
+ * The pairs query() yields over `item`: its documents are Item structures, which query()
+ * declares as the base union.
+ * @typedef {IteratorObject<[V.ValueKey, V.ValueStructure], undefined, unknown>} Items
+ */
+
 const schema = buildSchema();
 const DATA = [
     { city: 'Paris', score: 30 },
@@ -51,59 +59,68 @@ function seed() {
 }
 
 describe('integration — query() over a real in-memory CommitDatabase', () => {
-    let db, state, mutable;
+    /** @type {V.CommitDatabase} */
+    let db;
+    /** @type {V.CommitState} */
+    let state;
+    /** @type {V.CommitMutableState} */
+    let mutable;
 
     beforeEach(() => { ({ db, state, mutable } = seed()); });
     afterEach(() => { if (db && !db.isClosed()) db.close(); });
 
     it('yields one [key, document] pair per stored document', () => {
-        const out = query(state, schema.item).toArray();
+        const out = /** @type {Items} */ (query(state, schema.item)).toArray();
         assert.equal(out.length, DATA.length);
         for (const [, doc] of out) assert.equal(typeof doc.at('city'), 'string');
     });
 
     it('chains native helpers over the live query (scalars decode native)', () => {
-        const cities = query(state, schema.item)
-            .filter(([, doc]) => doc.at('score') > 15)
+        const cities = /** @type {Items} */ (query(state, schema.item))
+            .filter(([, doc]) => /** @type {number} */ (doc.at('score')) > 15)
             .map(([, doc]) => doc.at('city'))
             .toArray();
         assert.deepEqual(cities.sort(), ['Nice', 'Paris', 'Paris']);
     });
 
     it('groupBy a document field, over real documents', () => {
-        const byCity = groupBy(query(state, schema.item).map(([, doc]) => doc), (doc) => doc.at('city'));
+        const byCity = groupBy(/** @type {Items} */ (query(state, schema.item)).map(([, doc]) => doc), (doc) => doc.at('city'));
         assert.equal(byCity.size, 3);
         const paris = [...byCity.values()].find((bucket) => bucket.length === 2);
         assert.ok(paris && paris.every((doc) => doc.at('city') === 'Paris'));
     });
 
     it('orderBy a numeric field via the total .compare() of the wrapped score', () => {
-        const scores = orderBy(query(state, schema.item).map(([, doc]) => doc), (doc) => doc.at('score', false))
+        const scores = orderBy(/** @type {Items} */ (query(state, schema.item)).map(([, doc]) => doc), (doc) => doc.at('score', false))
             .map((doc) => doc.at('score'));
         assert.deepEqual(scores, [10, 20, 30, 50]);
     });
 
     it('distinct collapses value-equal documents via hashKey', () => {
-        const docs = query(state, schema.item).map(([, doc]) => doc).toArray();
+        const docs = /** @type {Items} */ (query(state, schema.item)).map(([, doc]) => doc).toArray();
         const withDup = [...docs, docs[0]];
         assert.equal(distinct(withDup).toArray().length, DATA.length);
     });
 
     it('rejects the mutable source — query() is CommitState only', () => {
+        // @ts-expect-error the mutable source is what the guard must reject
         assert.throws(() => query(mutable, schema.item), /immutable CommitState/);
     });
 });
 
 describe('integration — the DSL over real wrapped documents', () => {
-    let db, state;
+    /** @type {V.CommitDatabase} */
+    let db;
+    /** @type {V.CommitState} */
+    let state;
 
     beforeEach(() => { ({ db, state } = seed()); });
     afterEach(() => { if (db && !db.isClosed()) db.close(); });
 
-    const docs = () => from(query(state, schema.item)).values();
+    const docs = () => from(/** @type {Items} */ (query(state, schema.item))).values();
 
     it('match filters real documents via getIn (encoded native leaves)', () => {
-        const scores = docs().where({ city: 'Paris' }).map((doc) => doc.at('score')).toArray();
+        const scores = docs().where({ city: 'Paris' }).map((doc) => /** @type {number} */ (doc.at('score'))).toArray();
         assert.deepEqual(scores.sort((a, b) => a - b), [20, 30]);
     });
 
@@ -133,7 +150,7 @@ describe('integration — the DSL over real wrapped documents', () => {
 
     it('a bare predicate and a match spec agree', () => {
         const bySpec = docs().where(match({ city: 'Lyon' })).count();
-        const byFn = from(query(state, schema.item)).values().where((doc) => doc.at('city') === 'Lyon').count();
+        const byFn = from(/** @type {Items} */ (query(state, schema.item))).values().where((doc) => doc.at('city') === 'Lyon').count();
         assert.equal(bySpec, byFn);
         assert.equal(bySpec, 1);
     });

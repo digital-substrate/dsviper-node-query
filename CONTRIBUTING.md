@@ -21,6 +21,9 @@ Useful reports include:
    `@digitalsubstrate/dsviper`.
 3. Add tests under `test/` with the built-in `node:test` runner and `node:assert`;
    run `npm test` and make sure everything passes.
+   Run `npm run typecheck` too: TypeScript checks every call into the binding against its
+   declarations, in plain `.mjs` through JSDoc. A call on an untyped receiver is checked for
+   nothing, so type what you add.
 
 ## Design notes
 

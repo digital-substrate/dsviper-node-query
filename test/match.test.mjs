@@ -88,12 +88,13 @@ describe('match — logical combinators', () => {
 
 describe('match — spec-level escapes and errors', () => {
     it('a function spec passes through unchanged', () => {
-        assert.deepEqual(docs.filter(match((d) => d.age > 40)).map((d) => d.name), ['cyd']);
+        assert.deepEqual(docs.filter(match((/** @type {typeof docs[number]} */ d) => d.age > 40)).map((d) => d.name), ['cyd']);
     });
     it('throws on an unknown operator', () => {
         assert.throws(() => match({ age: { $bogus: 1 } }), /unknown operator \$bogus/);
     });
     it('throws on a non-object, non-function spec', () => {
+        // @ts-expect-error a spec that is neither an object nor a function is what must throw
         assert.throws(() => match(42), /plain object or a function/);
     });
     it('an empty spec matches everything', () => {
@@ -154,7 +155,7 @@ describe('getField — accessor', () => {
     });
     it('reads via getIn; a throwing getIn (missing/wrong step) maps to undefined', () => {
         // mirrors the real binding: getIn is strict and throws on a missing field.
-        const wrapped = { getIn: (p) => { if (p.join('.') === 'a.b') return 'X'; throw new Error('no such field'); } };
+        const wrapped = { getIn: (/** @type {string[]} */ p) => { if (p.join('.') === 'a.b') return 'X'; throw new Error('no such field'); } };
         assert.equal(getField(wrapped, 'a.b'), 'X');
         assert.equal(getField(wrapped, 'a.c'), undefined);
     });

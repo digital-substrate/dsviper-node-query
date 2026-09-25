@@ -11,6 +11,12 @@ import { distinct, orderBy, groupBy, join, intersect, from } from '../src/index.
 const require = createRequire(import.meta.url);
 const { Value, ValueInt8, ValueInt64 } = require('@digitalsubstrate/dsviper');
 
+/** @import * as V from '@digitalsubstrate/dsviper' */
+/**
+ * What Value.dumps(…, true) projects a deduced map to: its [key, value] pairs.
+ * @typedef {[string, V.NativeValue][]} Pairs
+ */
+
 describe('integration — verbs over real Viper values', () => {
     it('distinct collapses value-equal wrapped structures (hashKey)', () => {
         const docs = [Value.deduce({ g: 1 }), Value.deduce({ g: 1 }), Value.deduce({ g: 2 })];
@@ -33,25 +39,25 @@ describe('integration — verbs over real Viper values', () => {
             Value.deduce({ g: 2, n: 'b' }),
             Value.deduce({ g: 1, n: 'c' }),
         ];
-        const fieldG = (doc) => Value.deduce(new Map(Value.dumps(doc, true)).get('g'));
+        const fieldG = (doc) => Value.deduce(/** @type {V.NativeValue} */ (new Map(/** @type {Pairs} */ (Value.dumps(doc, true))).get('g')));
         const groups = groupBy(docs, fieldG);
         assert.equal(groups.size, 2);
-        assert.equal([...groups.values()].find((bucket) => bucket.length === 2).length, 2);
+        assert.equal(/** @type {V.Value[]} */ ([...groups.values()].find((bucket) => bucket.length === 2)).length, 2);
     });
 
     it('join matches real values by a field key', () => {
         const left = [Value.deduce({ id: 1, n: 'a' }), Value.deduce({ id: 2, n: 'b' })];
         const right = [Value.deduce({ id: 1, t: 'x' }), Value.deduce({ id: 3, t: 'z' })];
-        const field = (f) => (doc) => Value.deduce(new Map(Value.dumps(doc, true)).get(f));
+        const field = (f) => (doc) => Value.deduce(/** @type {V.NativeValue} */ (new Map(/** @type {Pairs} */ (Value.dumps(doc, true))).get(f)));
         const out = join(left, right, field('id'), field('id'),
-            (l, r) => `${new Map(Value.dumps(l, true)).get('n')}${new Map(Value.dumps(r, true)).get('t')}`).toArray();
+            (l, r) => `${new Map(/** @type {Pairs} */ (Value.dumps(l, true))).get('n')}${new Map(/** @type {Pairs} */ (Value.dumps(r, true))).get('t')}`).toArray();
         assert.deepEqual(out, ['ax']);
     });
 
     it('intersect by value over real wrapped values', () => {
         const a = [Value.deduce({ k: 1 }), Value.deduce({ k: 2 })];
         const b = [Value.deduce({ k: 2 }), Value.deduce({ k: 3 })];
-        const out = intersect(a, b).map((v) => new Map(Value.dumps(v, true)).get('k')).toArray();
+        const out = intersect(a, b).map((v) => new Map(/** @type {Pairs} */ (Value.dumps(v, true))).get('k')).toArray();
         assert.deepEqual(out, [2]);
     });
 
@@ -86,7 +92,7 @@ describe('integration — the fluent Query over real Viper values', () => {
 
     it('where(match) filters wrapped documents on a decoded field', () => {
         const docs = [Value.deduce({ g: 1 }), Value.deduce({ g: 2 }), Value.deduce({ g: 1 })];
-        const g = (doc) => new Map(Value.dumps(doc, true)).get('g');
+        const g = (doc) => new Map(/** @type {Pairs} */ (Value.dumps(doc, true))).get('g');
         const count = from(docs).where((doc) => g(doc) === 1).count();
         assert.equal(count, 2);
     });

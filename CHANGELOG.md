@@ -5,6 +5,17 @@ All notable changes to this package. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Fixed
+
+- **The declarations matched the code.** `query`, `distinct`, `join` and the set operations return
+  iterator helpers (`toArray`, `filter` chain on them); `rows`, `toTagged`, `predicate`,
+  `noKeyField` and `match`'s `keyField` are declared; a `where` lambda gets its item type.
+
+### Changed
+
+- **Typed against the binding's declarations.** `npm run typecheck` runs TypeScript over the
+  package's `.mjs` through JSDoc; no call into the binding is made on an untyped receiver.
+
 ### Added
 
 - Initial consumer-side query layer over the `@digitalsubstrate/dsviper` Node binding.

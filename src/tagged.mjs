@@ -20,6 +20,38 @@
 import { canonicalKey } from './canonical.mjs';
 import { ordered } from './order.mjs';
 
+/** @import { Relating } from './order.mjs' */
+
+/**
+ * The operator of a leaf node.
+ * @typedef {'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte' | 'in' | 'nin' | 'exists' | 'regex'} LeafOp
+ */
+/**
+ * What a leaf reads: a document path, or a key field.
+ * @typedef {{ path: string } | { key: string }} Slot
+ */
+/**
+ * A node of the tagged filter tree.
+ * @typedef {{ op: 'and' | 'or', args: TaggedNode[] }
+ *     | { op: 'not', arg: TaggedNode }
+ *     | { op: 'where', fn: (value: unknown) => boolean }
+ *     | { op: 'where', fn: (value: unknown) => boolean, path: string }
+ *     | { op: 'where', fn: (value: unknown) => boolean, key: string }
+ *     | { op: LeafOp, value: unknown, path: string }
+ *     | { op: LeafOp, value: unknown, key: string }} TaggedNode
+ */
+/**
+ * A Mongo-like filter spec: a field map (with $and/$or/$nor/$not combinators), or a raw
+ * predicate over the whole document.
+ * @typedef {{ [field: string]: unknown } | ((doc: unknown) => boolean)} MatchSpec
+ */
+/**
+ * The accessors a predicate reads a document through.
+ * @typedef {object} PredicateOptions
+ * @property {(doc: unknown, path: string) => unknown} [field] resolves a path (default getField)
+ * @property {(doc: unknown, name: string) => unknown} [keyField] resolves a key field (default: none)
+ */
+
 const LEAF_OPS = new Set(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'nin', 'exists', 'regex']);
 
 // MARK: - value semantics (wrapped-aware, native-faithful)
@@ -32,15 +64,30 @@ const LEAF_OPS = new Set(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'nin', 'ex
 // 'obj:' + String(value), which makes {x: 1} and {y: 2} the same token. That is correct
 // for its own job — keying a Map/Set on scalars and wrapped values — and wrong for
 // comparing decoded documents, which is what a filter does.
+/**
+ * @param {unknown} a
+ * @param {unknown} b
+ * @returns {boolean}
+ */
 function valuesEqual(a, b) {
-    if (a != null && typeof a.equals === 'function') return a.equals(b);
-    if (b != null && typeof b.equals === 'function') return b.equals(a);
+    const ra = /** @type {Relating} */ (a), rb = /** @type {Relating} */ (b);
+    if (a != null && typeof ra.equals === 'function') return ra.equals(b);
+    if (b != null && typeof rb.equals === 'function') return rb.equals(a);
     if (isNativeContainer(a) && isNativeContainer(b)) return structurallyEqual(a, b);
     return canonicalKey(a) === canonicalKey(b);
 }
 
+/**
+ * @param {unknown} x
+ * @returns {x is unknown[] | Record<string, unknown>}
+ */
 const isNativeContainer = (x) => Array.isArray(x) || isPlainObject(x);
 
+/**
+ * @param {unknown[] | Record<string, unknown>} a
+ * @param {unknown[] | Record<string, unknown>} b
+ * @returns {boolean}
+ */
 function structurallyEqual(a, b) {
     if (Array.isArray(a) !== Array.isArray(b)) return false;
     if (Array.isArray(a))
@@ -56,10 +103,18 @@ function structurallyEqual(a, b) {
 // native. getIn is strict (it throws on a missing or wrong-type step), so the throw is
 // caught and mapped to undefined. A plain object is walked property by property.
 // Returns undefined on any miss.
+/**
+ * Resolve a dotted (or array) path against a document: getIn for a wrapped value
+ * (undefined on a missing path, never throws), nested property access otherwise.
+ * @param {unknown} doc
+ * @param {string | string[]} path
+ * @returns {unknown}
+ */
 export function getField(doc, path) {
     const parts = Array.isArray(path) ? path : String(path).split('.');
-    if (doc != null && typeof doc.getIn === 'function') {
-        try { return doc.getIn(parts); } catch { return undefined; }
+    const wrapped = /** @type {{ getIn?: (keyPath: string[]) => unknown }} */ (doc);
+    if (doc != null && typeof wrapped.getIn === 'function') {
+        try { return wrapped.getIn(parts); } catch { return undefined; }
     }
     let current = doc;
     for (const part of parts) {
@@ -71,6 +126,12 @@ export function getField(doc, path) {
 
 // The default key accessor: a plain document has no key fields. A caller that filters
 // [key, document] pairs — a server resolving `_id` — passes its own.
+/**
+ * The default key accessor: a plain document has no key fields, so it throws.
+ * @param {unknown} _doc
+ * @param {string} name
+ * @returns {never}
+ */
 export function noKeyField(_doc, name) {
     throw new TypeError(
         `predicate: this tree tests the key field ${JSON.stringify(name)}, but no key `
@@ -79,26 +140,47 @@ export function noKeyField(_doc, name) {
 
 // MARK: - dialect -> tagged tree
 
+/**
+ * @param {unknown} x
+ * @returns {x is Record<string, unknown>}
+ */
 const isPlainObject = (x) =>
     x !== null && typeof x === 'object' && !Array.isArray(x) &&
     (Object.getPrototypeOf(x) === Object.prototype || Object.getPrototypeOf(x) === null);
 
-const isIterable = (x) => x != null && typeof x[Symbol.iterator] === 'function';
+/**
+ * @param {unknown} x
+ * @returns {x is Iterable<unknown>}
+ */
+const isIterable = (x) => x != null
+    && typeof (/** @type {{ [Symbol.iterator]?: unknown }} */ (x))[Symbol.iterator] === 'function';
 
 // Validate a combinator / operator operand up front, with a clear message — so a
 // malformed spec fails loudly at compile time instead of silently matching nothing.
+/**
+ * @param {string} op
+ * @param {unknown} operand
+ * @returns {MatchSpec[]}
+ */
 function arrayOperand(op, operand) {
     if (!Array.isArray(operand)) throw new TypeError(`match: ${op} expects an array of sub-specs`);
     return operand;
 }
+/**
+ * @param {string} op
+ * @param {unknown} operand
+ * @returns {Iterable<unknown>}
+ */
 function iterableOperand(op, operand) {
     if (!isIterable(operand)) throw new TypeError(`match: ${op} expects an iterable of values`);
     return operand;
 }
 
 // `_id` designates the document's key, every other name a document path.
+/** @type {(fieldName: string) => Slot} */
 const slotOf = (fieldName) => (fieldName === '_id' ? { key: 'instance' } : { path: fieldName });
 
+/** @type {(nodes: TaggedNode[]) => TaggedNode} */
 const conjoin = (nodes) => (nodes.length === 1 ? nodes[0] : { op: 'and', args: nodes });
 
 // One field's condition. A plain object whose keys are ALL operators ($…) -> AND of
@@ -106,6 +188,11 @@ const conjoin = (nodes) => (nodes.length === 1 ? nodes[0] : { op: 'and', args: n
 // -> implicit $eq. A plain object that MIXES operator and plain keys is malformed
 // (usually a typo'd operator) and throws — it never silently degrades to an equality
 // that matches nothing.
+/**
+ * @param {unknown} cond
+ * @param {Slot} slot
+ * @returns {TaggedNode}
+ */
 function conditionToTagged(cond, slot) {
     if (isPlainObject(cond)) {
         const keys = Object.keys(cond);
@@ -114,14 +201,14 @@ function conditionToTagged(cond, slot) {
             throw new TypeError(
                 `match: a condition cannot mix operators and plain keys (${keys.join(', ')})`);
         if (operators.length) {
-            return conjoin(keys.map((op) => {
+            return conjoin(keys.map(/** @returns {TaggedNode} */ (op) => {
                 if (op === '$not') return { op: 'not', arg: conditionToTagged(cond[op], slot) };
                 if (op === '$where') {
                     if (typeof cond[op] !== 'function')
                         throw new TypeError('match: $where expects a function');
-                    return { ...slot, op: 'where', fn: cond[op] };
+                    return { ...slot, op: 'where', fn: /** @type {(value: unknown) => boolean} */ (cond[op]) };
                 }
-                if (LEAF_OPS.has(op.slice(1))) return { ...slot, op: op.slice(1), value: cond[op] };
+                if (LEAF_OPS.has(op.slice(1))) return { ...slot, op: /** @type {LeafOp} */ (op.slice(1)), value: cond[op] };
                 throw new TypeError(`match: unknown operator ${op}`);
             }));
         }
@@ -131,10 +218,16 @@ function conditionToTagged(cond, slot) {
 
 // Compile a Mongo-like spec into the canonical tagged tree. A function spec becomes a
 // `where` node (the escape hatch), which is the one node that cannot be serialised.
+/**
+ * Compile a Mongo-like spec into the canonical tagged tree.
+ * @param {MatchSpec} spec
+ * @returns {TaggedNode}
+ */
 export function toTagged(spec) {
     if (typeof spec === 'function') return { op: 'where', fn: spec };
     if (!isPlainObject(spec))
         throw new TypeError('match(spec): spec must be a plain object or a function');
+    /** @type {TaggedNode[]} */
     const nodes = [];
     for (const [key, operand] of Object.entries(spec)) {
         switch (key) {
@@ -148,7 +241,8 @@ export function toTagged(spec) {
                 nodes.push({ op: 'not', arg: { op: 'or', args: arrayOperand('$nor', operand).map(toTagged) } });
                 break;
             case '$not':
-                nodes.push({ op: 'not', arg: toTagged(operand) });
+                // A sub-spec: toTagged validates it.
+                nodes.push({ op: 'not', arg: toTagged(/** @type {MatchSpec} */ (operand)) });
                 break;
             default:
                 if (key.startsWith('$')) throw new TypeError(`match: unknown top-level operator ${key}`);
@@ -166,6 +260,10 @@ export function toTagged(spec) {
 // than treating undefined as a large value.
 // An order operator: the field must be present, and the two values must actually be
 // ordered. Unrelated kinds exclude the document — they never take a position.
+/**
+ * @param {(order: number) => boolean} accept
+ * @returns {(operand: unknown) => (value: unknown) => boolean}
+ */
 function orderTest(accept) {
     return (operand) => (value) => {
         if (value == null) return false;
@@ -174,6 +272,7 @@ function orderTest(accept) {
     };
 }
 
+/** @type {Record<LeafOp, (operand: unknown) => (value: unknown) => boolean>} */
 const TESTS = {
     eq: (operand) => (value) => valuesEqual(value, operand),
     ne: (operand) => (value) => !valuesEqual(value, operand),
@@ -191,7 +290,7 @@ const TESTS = {
     },
     exists: (operand) => (value) => (value !== undefined) === Boolean(operand),
     regex: (operand) => {
-        const re = operand instanceof RegExp ? operand : new RegExp(operand);
+        const re = operand instanceof RegExp ? operand : new RegExp(/** @type {string} */ (operand));
         return (value) => value != null && re.test(String(value));
     },
 };
@@ -199,6 +298,12 @@ const TESTS = {
 // Compile a tagged tree into a predicate (doc) => boolean. `field` overrides the path
 // accessor (default getField); `keyField` resolves a node's key field, and is only
 // consulted by a tree that tests one.
+/**
+ * Compile a tagged tree into a predicate over a document.
+ * @param {TaggedNode} tree
+ * @param {PredicateOptions} [options]
+ * @returns {(doc: unknown) => boolean}
+ */
 export function predicate(tree, { field = getField, keyField = noKeyField } = {}) {
     if (!isPlainObject(tree) || !('op' in tree))
         throw new TypeError(`predicate(tree): expected a tagged node, got ${JSON.stringify(tree)}`);
@@ -232,6 +337,7 @@ export function predicate(tree, { field = getField, keyField = noKeyField } = {}
 
     if (!(op in TESTS)) throw new TypeError(`predicate: unknown op ${JSON.stringify(op)}`);
     if (read === null) throw new TypeError(`predicate: node ${JSON.stringify(op)} needs a path or a key`);
-    const test = TESTS[op](tree.value);
+    // An op among TESTS is a leaf's, and a leaf carries its operand in `value`.
+    const test = TESTS[op](/** @type {{ value: unknown }} */ (tree).value);
     return (doc) => test(read(doc));
 }

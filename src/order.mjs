@@ -12,12 +12,26 @@
 // `ordered` refuses it, which is what the $gt/$lt family needs: a filter must exclude a
 // document of an unrelated kind, not invent a position for it.
 
+/**
+ * What the duck-typed relations look for: a wrapped value carries compare/equals.
+ * @typedef {{ compare?: (other: unknown) => number, equals?: (other: unknown) => boolean }} Relating
+ */
+/** @typedef {-1 | 0 | 1} Order */
+
+/**
+ * The total ordering primitive: the runtime's .compare() for a wrapped Viper value,
+ * native < > otherwise; null/undefined sort last.
+ * @param {unknown} a
+ * @param {unknown} b
+ * @returns {Order}
+ */
 export function compareValues(a, b) {
     const aNil = a === null || a === undefined;
     const bNil = b === null || b === undefined;
     if (aNil || bNil) return aNil && bNil ? 0 : aNil ? 1 : -1;
-    if (typeof a.compare === 'function') return Math.sign(a.compare(b));
-    if (typeof b.compare === 'function') return -Math.sign(b.compare(a));
+    const ra = /** @type {Relating} */ (a), rb = /** @type {Relating} */ (b);
+    if (typeof ra.compare === 'function') return /** @type {Order} */ (Math.sign(ra.compare(b)));
+    if (typeof rb.compare === 'function') return /** @type {Order} */ (-Math.sign(rb.compare(a)));
     if (a < b) return -1;
     if (a > b) return 1;
     return 0;
@@ -26,10 +40,15 @@ export function compareValues(a, b) {
 // The comparison kind of a value. Anything carrying the runtime's own relations is
 // 'viper' — those are authoritative and trans-type. `bool` is kept apart from the
 // numbers on purpose, the same split the Python twin makes.
+/**
+ * @param {unknown} value
+ * @returns {'nil' | 'viper' | 'bool' | 'number' | 'string' | 'sequence' | 'mapping'}
+ */
 export function kindOf(value) {
     if (value === null || value === undefined) return 'nil';
+    const relating = /** @type {Relating} */ (value);
     if (typeof value === 'object'
-        && (typeof value.compare === 'function' || typeof value.equals === 'function'))
+        && (typeof relating.compare === 'function' || typeof relating.equals === 'function'))
         return 'viper';
     switch (typeof value) {
         case 'boolean': return 'bool';
@@ -41,6 +60,11 @@ export function kindOf(value) {
 
 // -1 / 0 / 1, or null when the two values are not meaningfully ordered (unrelated
 // kinds). null means 'excludes', never a position.
+/**
+ * @param {unknown} a
+ * @param {unknown} b
+ * @returns {Order | null}
+ */
 export function ordered(a, b) {
     if (a === null || a === undefined || b === null || b === undefined) return null;
     const ka = kindOf(a), kb = kindOf(b);

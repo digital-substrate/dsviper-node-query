@@ -12,15 +12,24 @@ import dsviper from '@digitalsubstrate/dsviper';
 
 const { CommitState, Definitions } = dsviper;
 
+/** @typedef {{ v: number }} Doc */
+
 class Optional {
+    /** @param {Doc | null} v */
     constructor(v) { this._v = v; }
     isNil() { return this._v === null || this._v === undefined; }
-    unwrap() { return this._v; }
+    /** @returns {Doc} rows() unwraps only a document that is not nil */
+    unwrap() { return /** @type {Doc} */ (this._v); }
 }
 
 class FakeGetting {
+    /** @param {[string, Doc | null][]} pairs */
     constructor(pairs) { this._pairs = pairs; this.getCalls = 0; }
     keys() { return this._pairs.map(([k]) => k).values(); }
+    /**
+     * @param {unknown} _attachment
+     * @param {string} key
+     */
     get(_attachment, key) {
         this.getCalls++;
         const found = this._pairs.find(([k]) => k === key);
@@ -68,16 +77,20 @@ describe('rows over a frozen AttachmentGetting (the query engine)', () => {
 describe('query — the CommitState-only guard', () => {
     it('accepts an immutable CommitState', () => {
         const cs = new CommitState(new Definitions().const());
+        // @ts-expect-error no attachment: the guard is under test, and nothing is iterated
         assert.doesNotThrow(() => query(cs, null));
     });
 
     it('rejects a mutable / look-alike source (not a CommitState)', () => {
         const lookAlike = { attachmentGetting() { return new FakeGetting([]); }, commitId() { return 'c1'; } };
+        // @ts-expect-error a look-alike source is what the guard must reject
         assert.throws(() => query(lookAlike, null), /immutable CommitState/);
     });
 
     it('rejects a non-source value', () => {
+        // @ts-expect-error a non-source is what the guard must reject
         assert.throws(() => query(null, null), /immutable CommitState/);
+        // @ts-expect-error a non-source is what the guard must reject
         assert.throws(() => query({}, null), /immutable CommitState/);
     });
 });

@@ -16,10 +16,18 @@ import { getField, noKeyField, predicate, toTagged } from './tagged.mjs';
 
 export { getField };
 
+/** @import { MatchSpec, PredicateOptions } from './tagged.mjs' */
+
 // match(spec, { field, keyField }) -> (doc) => boolean. `field` overrides the path
 // accessor (default getField); useful when documents are [key, doc] pairs (pass a getter
 // that reaches into the doc half) or use a bespoke shape. `keyField` resolves `_id`, and
 // is only consulted by a spec that tests it.
+/**
+ * Compile a Mongo-like spec into a `(doc) => boolean` predicate.
+ * @param {MatchSpec} spec
+ * @param {PredicateOptions} [options]
+ * @returns {(doc: unknown) => boolean}
+ */
 export function match(spec, { field = getField, keyField = noKeyField } = {}) {
     return predicate(toTagged(spec), { field, keyField });
 }

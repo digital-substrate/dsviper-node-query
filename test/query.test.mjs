@@ -12,6 +12,7 @@ const people = [
     { name: 'cyd', dept: 'ops', age: 41 },
     { name: 'dot', dept: 'ops', age: 33 },
 ];
+/** @typedef {typeof people[number]} Person */
 
 describe('from — construction', () => {
     it('wraps any iterable into a Query', () => {
@@ -48,6 +49,7 @@ describe('Query — lazy spine', () => {
 });
 
 describe('Query — [key, doc] pair helpers', () => {
+    /** @type {[string, { v: number }][]} */
     const rows = [['k1', { v: 1 }], ['k2', { v: 2 }]];
     it('keys() projects the key half', () => {
         assert.deepEqual(from(rows).keys().toArray(), ['k1', 'k2']);
@@ -70,8 +72,8 @@ describe('Query — stateful verbs chain', () => {
     });
     it('groupBy is terminal, returns a Map', () => {
         const groups = from(people).groupBy((p) => p.dept);
-        assert.deepEqual(groups.get('str:eng').map((p) => p.name), ['ada', 'bes']);
-        assert.deepEqual(groups.get('str:ops').map((p) => p.name), ['cyd', 'dot']);
+        assert.deepEqual(/** @type {Person[]} */ (groups.get('str:eng')).map((p) => p.name), ['ada', 'bes']);
+        assert.deepEqual(/** @type {Person[]} */ (groups.get('str:ops')).map((p) => p.name), ['cyd', 'dot']);
     });
     it('set ops chain by value', () => {
         assert.deepEqual(from([1, 2, 3]).intersect([2, 3, 4]).toArray(), [2, 3]);
@@ -89,8 +91,8 @@ describe('Query — stateful verbs chain', () => {
 
 describe('Query — terminals', () => {
     it('first / find', () => {
-        assert.equal(from(people).first().name, 'ada');
-        assert.equal(from(people).find((p) => p.dept === 'ops').name, 'cyd');
+        assert.equal(/** @type {Person} */ (from(people).first()).name, 'ada');
+        assert.equal(/** @type {Person} */ (from(people).find((p) => p.dept === 'ops')).name, 'cyd');
         assert.equal(from([]).first(), undefined);
     });
     it('count', () => {
@@ -145,8 +147,8 @@ describe('Query — deep stateful composition', () => {
         const byTeam = from(left)
             .join(right, (l) => l.id, (r) => r.id, (l, r) => ({ team: l.team, pts: r.pts }))
             .groupBy((row) => row.team);
-        assert.deepEqual(byTeam.get('str:a').map((r) => r.pts), [5, 9]);
-        assert.deepEqual(byTeam.get('str:b').map((r) => r.pts), [7]);
+        assert.deepEqual(/** @type {{ team: string, pts: number }[]} */ (byTeam.get('str:a')).map((r) => r.pts), [5, 9]);
+        assert.deepEqual(/** @type {{ team: string, pts: number }[]} */ (byTeam.get('str:b')).map((r) => r.pts), [7]);
     });
     it('orderBy is stable — equal keys keep source order', () => {
         const rows = [{ k: 1, id: 'a' }, { k: 1, id: 'b' }, { k: 0, id: 'c' }, { k: 1, id: 'd' }];

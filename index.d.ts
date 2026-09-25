@@ -2,7 +2,7 @@
 // The binding types (CommitState, Attachment, ValueKey, OutputValue) come from the
 // peer @digitalsubstrate/dsviper.
 
-import type { CommitState, Attachment, ValueKey, OutputValue } from '@digitalsubstrate/dsviper';
+import type { CommitState, Attachment, ValueKey, OutputValue, Value } from '@digitalsubstrate/dsviper';
 
 /** A primitive token returned by canonicalKey / value.hashKey() (bigint for a wrapped
  *  value, a type-tagged string for a native scalar). Usable as a native Map/Set key. */
@@ -22,14 +22,29 @@ export function query(
     state: CommitState,
     attachment: Attachment,
     options?: QueryOptions,
-): IterableIterator<[ValueKey, OutputValue]>;
+): IteratorObject<[ValueKey, OutputValue | Value], undefined, unknown>;
+
+/** A read surface rows() pulls from: an AttachmentGetting, or any stand-in with the same
+ *  keys() and get(). */
+export interface RowGetting<A, K, D> {
+    keys(attachment: A): Iterable<K>;
+    get(attachment: A, key: K): { isNil(): boolean; unwrap(encoded?: boolean): D };
+}
+
+/** The lazy [key, document] generator query() runs on, given the read surface directly:
+ *  no snapshot guard, nil documents skipped. The seam for a stand-in surface. */
+export function rows<A, K, D>(
+    attachmentGetting: RowGetting<A, K, D>,
+    attachment: A,
+    options?: { keyPred?: ((key: K) => boolean) | null; encoded?: boolean },
+): Generator<[K, D], void, unknown>;
 
 /** A value-identity token: value.hashKey() for a wrapped Viper value, a type-tagged
  *  string for a native scalar (so 1, 1n and "1" never collide). */
 export function canonicalKey(value: unknown): CanonicalToken;
 
 /** Distinct by value (lazy, via a seen-set of canonical keys). */
-export function distinct<T>(iterable: Iterable<T>, keyOf?: (item: T) => unknown): IterableIterator<T>;
+export function distinct<T>(iterable: Iterable<T>, keyOf?: (item: T) => unknown): IteratorObject<T, undefined, unknown>;
 
 /** Sort by one or more key selectors (thenBy = a further selector); the total .compare()
  *  is used when a key is a wrapped value, else native comparison. Materialises. */
@@ -45,16 +60,16 @@ export function join<L, R, Result>(
     leftKey: (item: L) => unknown,
     rightKey: (item: R) => unknown,
     result: (left: L, right: R) => Result,
-): IterableIterator<Result>;
+): IteratorObject<Result, undefined, unknown>;
 
 /** Every distinct item across both, by value (lazy). */
-export function union<T>(a: Iterable<T>, b: Iterable<T>): IterableIterator<T>;
+export function union<T>(a: Iterable<T>, b: Iterable<T>): IteratorObject<T, undefined, unknown>;
 
 /** Distinct items of `a` whose value also appears in `b`. */
-export function intersect<T>(a: Iterable<T>, b: Iterable<T>): IterableIterator<T>;
+export function intersect<T>(a: Iterable<T>, b: Iterable<T>): IteratorObject<T, undefined, unknown>;
 
 /** Distinct items of `a` whose value does NOT appear in `b`. */
-export function except<T>(a: Iterable<T>, b: Iterable<T>): IterableIterator<T>;
+export function except<T>(a: Iterable<T>, b: Iterable<T>): IteratorObject<T, undefined, unknown>;
 
 /** Build a native Map<token, value> keyed by canonicalKey(keyOf(item)). */
 export function toMap<T, V = T>(
@@ -98,15 +113,43 @@ export type MatchSpec =
     | { $not: MatchSpec }
     | ((doc: unknown) => boolean);
 
-/** Options for match — override the field accessor (default getField). */
+/** Options for match — override the field accessor (default getField), and resolve a
+ *  key field such as `_id` (default: none, which throws when the spec names one). */
 export interface MatchOptions {
     field?: (doc: unknown, path: string) => unknown;
+    keyField?: (doc: unknown, name: string) => unknown;
 }
 
 /** Compile a Mongo-like spec into a `(doc) => boolean` predicate. Equality rides the
  *  runtime's total .equals() and ordering its .compare() for wrapped Viper values,
  *  native semantics otherwise. Pure and duck-typed (no binding import). */
 export function match(spec: MatchSpec, options?: MatchOptions): (doc: unknown) => boolean;
+
+// MARK: - the tagged filter tree (the form match() compiles through)
+
+/** The operator of a leaf node. */
+export type LeafOp = 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte' | 'in' | 'nin' | 'exists' | 'regex';
+
+/** A node of the tagged filter tree: combinators, a negation, a predicate, or a leaf reading
+ *  a document path or a key field. */
+export type TaggedNode =
+    | { op: 'and' | 'or'; args: TaggedNode[] }
+    | { op: 'not'; arg: TaggedNode }
+    | { op: 'where'; fn: (value: unknown) => boolean }
+    | { op: 'where'; fn: (value: unknown) => boolean; path: string }
+    | { op: 'where'; fn: (value: unknown) => boolean; key: string }
+    | { op: LeafOp; value: unknown; path: string }
+    | { op: LeafOp; value: unknown; key: string };
+
+/** Translate a match spec into its tagged tree. */
+export function toTagged(spec: MatchSpec): TaggedNode;
+
+/** Compile a tagged tree into a `(doc) => boolean` predicate. */
+export function predicate(tree: TaggedNode, options?: MatchOptions): (doc: unknown) => boolean;
+
+/** The default key-field accessor: always throws, naming the key field the spec asked for,
+ *  since resolving one needs an accessor. */
+export function noKeyField(doc: unknown, name: string): never;
 
 /** Resolve a dotted (or array) path against a document — getIn for a wrapped value
  *  (undefined on a missing path, never throws), nested property access otherwise. */
@@ -126,7 +169,7 @@ export class Query<T> implements Iterable<T> {
     [Symbol.iterator](): Iterator<T>;
 
     /** Filter by a predicate function or a Mongo-like match spec. */
-    where(specOrPredicate: MatchSpec | ((item: T) => boolean)): Query<T>;
+    where(specOrPredicate: Exclude<MatchSpec, Function> | ((item: T) => boolean)): Query<T>;
     filter(predicate: (item: T) => boolean): Query<T>;
     map<U>(fn: (item: T) => U): Query<U>;
     flatMap<U>(fn: (item: T) => Iterable<U>): Query<U>;
