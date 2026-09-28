@@ -13,6 +13,8 @@ All notable changes to this package. Format: [Keep a Changelog](https://keepacha
 
 ### Changed
 
+- **Requires `@digitalsubstrate/dsviper` >= 1.2.13,** the release whose declarations the
+  package is typed against, and the first to return id sets as `ValueSet`.
 - **Typed against the binding's declarations.** `npm run typecheck` runs TypeScript over the
   package's `.mjs` through JSDoc; no call into the binding is made on an untyped receiver.
 
@@ -46,4 +48,4 @@ All notable changes to this package. Format: [Keep a Changelog](https://keepacha
 ### Requirements
 
 - Node.js >= 22 (iterator helpers, `Map.groupBy`).
-- `@digitalsubstrate/dsviper` >= 1.2.2 (the `value.hashKey()` bridge).
+- `@digitalsubstrate/dsviper` >= 1.2.13.

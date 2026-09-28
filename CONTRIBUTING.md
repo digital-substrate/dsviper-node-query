@@ -39,7 +39,7 @@ rejected by design (no consistent snapshot at this layer); snapshot to a
 
 ## Requirements
 
-Node.js >= 22 (iterator helpers, `Map.groupBy`); `@digitalsubstrate/dsviper` >= 1.2.2
+Node.js >= 22 (iterator helpers, `Map.groupBy`); `@digitalsubstrate/dsviper` >= 1.2.13
 (the `value.hashKey()` bridge).
 
 ## License

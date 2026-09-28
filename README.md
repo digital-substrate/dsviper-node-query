@@ -138,7 +138,7 @@ sources (`CommitMutableState`, `Database`) are rejected: their store can change 
 ## Requirements
 
 - Node.js **>= 22** (iterator helpers, `Map.groupBy`).
-- `@digitalsubstrate/dsviper` **>= 1.2.2** (the `value.hashKey()` bridge).
+- `@digitalsubstrate/dsviper` **>= 1.2.13**.
 
 ## Install
 
